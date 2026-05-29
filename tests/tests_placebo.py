@@ -243,7 +243,7 @@ class TestZappa(unittest.TestCase):
         event['kwargs'] = {'foo': 'bar'}
         self.assertEqual('run async when on lambda xxxbar', lh.handler(event, None))
 
-        # Test raw_command event
+        # Test raw_command event is now rejected (security fix)
         event = {
                     'account': '72333333333',
                     'region': 'us-east-1',
@@ -255,7 +255,9 @@ class TestZappa(unittest.TestCase):
                     'id': '0d6a6db0-d5e7-4755-93a0-750a8bf49d55',
                     'resources': ['arn:aws:events:us-east-1:72333333333:rule/tests.test_app.schedule_me']
                 }
-        lh.handler(event, None)
+        with self.assertRaises(ValueError) as cm:
+            lh.handler(event, None)
+        self.assertIn('raw_command', str(cm.exception))
 
         # Test AWS S3 event
         event = {

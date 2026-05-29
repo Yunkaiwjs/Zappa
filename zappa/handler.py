@@ -373,20 +373,34 @@ class LambdaHandler:
         elif event.get('command', None):
 
             whole_function = event['command']
+
+            # Security: Only allow invoking functions from the configured
+            # app module to prevent arbitrary module import (CWE-94).
+            if '.' in whole_function:
+                command_module = whole_function.rsplit('.', 1)[0]
+                allowed_module = getattr(settings, 'APP_MODULE', None)
+                if allowed_module and command_module != allowed_module:
+                    raise ValueError(
+                        "Command invocation is restricted to functions in "
+                        "the configured app module ({0}). "
+                        "Received: {1}".format(allowed_module, command_module)
+                    )
+
             app_function = self.import_module_and_get_function(whole_function)
             result = self.run_function(app_function, event, context)
             print("Result of %s:" % whole_function)
             print(result)
             return result
 
-        # This is a direct, raw python invocation.
-        # It's _extremely_ important we don't allow this event source
-        # to be overridden by unsanitized, non-admin user input.
+        # The raw_command event handler has been removed for security reasons.
+        # Direct code execution via exec() from Lambda events is a critical
+        # code injection vulnerability (CWE-94).
         elif event.get('raw_command', None):
-
-            raw_command = event['raw_command']
-            exec(raw_command)
-            return
+            raise ValueError(
+                "The raw_command feature has been removed for security. "
+                "Arbitrary Python execution from Lambda events is not permitted. "
+                "Please use the 'command' field with a valid application function instead."
+            )
 
         # This is a Django management command invocation.
         elif event.get('manage', None):
